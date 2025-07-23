@@ -1,5 +1,5 @@
 //#region custom types
-export type FloatplaneSource = Required<Omit<
+export type SauceplusSource = Required<Omit<
     Source<
         never, never, never[], never,
         never, never, never, Settings

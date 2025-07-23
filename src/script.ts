@@ -7,7 +7,7 @@ import {
     type CreatorVideosResponse,
     type Delivery,
     type DeliveryVariant,
-    type FloatplaneSource,
+    type SauceplusSource,
     type ParentImage,
     type Post,
     type SearchBlogPost,
@@ -22,11 +22,11 @@ import {
     type PostResult
 } from "./types.js"
 
-const PLATFORM = "Floatplane"
+const PLATFORM = "Sauceplus"
 const USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:124.0) Gecko/20100101 Firefox/124.0"
 
-const PLATFORM_URL = "https://www.floatplane.com"
-const BASE_API_URL = "https://www.floatplane.com/api"
+const PLATFORM_URL = "https://www.sauceplus.com"
+const BASE_API_URL = "https://www.sauceplus.com/api"
 const SUBSCRIPTIONS_URL = `${BASE_API_URL}/v3/user/subscriptions` as const
 const POST_URL = `${BASE_API_URL}/v3/content/post` as const
 const DELIVERY_URL = `${BASE_API_URL}/v3/delivery/info` as const
@@ -36,8 +36,8 @@ const COMMENT_REPLIES_URL = `${BASE_API_URL}/v3/comment/replies` as const
 const SEARCH_URL = `${BASE_API_URL}/v3/search` as const
 const CREATOR_NAMED_URL = `${BASE_API_URL}/v3/creator/named` as const
 const CREATOR_INFO_URL = `${BASE_API_URL}/v3/creator/info` as const
-const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?floatplane\.com\/channel\/([\w-]+)/i
-const POST_URL_REGEX = /^https?:\/\/(?:www\.)?floatplane\.com\/post\/([\w\d]+)$/
+const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/channel\/([\w-]+)/i
+const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 
 // this API reference makes everything super easy
 // https://jman012.github.io/FloatplaneAPIDocs/SwaggerUI-full/
@@ -63,7 +63,7 @@ function user_url(userId: string): string {
 //#endregion
 
 //#region source methods
-const local_source: FloatplaneSource = {
+const local_source: SauceplusSource = {
     enable,
     disable,
     saveState,
@@ -257,7 +257,7 @@ function getComments(url: string): CommentPager {
     if (!post_id) {
         throw new ScriptException("Invalid URL")
     }
-    return new FloatplaneCommentPager(post_id, 20)
+    return new SauceplusCommentPager(post_id, 20)
 }
 //#endregion
 
@@ -495,7 +495,7 @@ class ChannelContentPager extends ContentPager {
 //#endregion
 
 //#region comment pagers
-class FloatplaneCommentPager extends ContentPager {
+class SauceplusCommentPager extends ContentPager {
     private fetchAfter: string | null = null
     override results: PlatformComment[]
 
@@ -506,7 +506,7 @@ class FloatplaneCommentPager extends ContentPager {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const response: CommentResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-        const results = response.map(comment => FloatplaneCommentPager.createPlatformComment(postId, comment))
+        const results = response.map(comment => SauceplusCommentPager.createPlatformComment(postId, comment))
 
         super(results, response.length === limit)
         this.results = results
@@ -515,7 +515,7 @@ class FloatplaneCommentPager extends ContentPager {
         }
     }
 
-    override nextPage(this: FloatplaneCommentPager) {
+    override nextPage(this: SauceplusCommentPager) {
         if (!this.fetchAfter) return this
 
         const url = new URL(COMMENTS_URL)
@@ -525,7 +525,7 @@ class FloatplaneCommentPager extends ContentPager {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const response: CommentResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-        const results = response.map(comment => FloatplaneCommentPager.createPlatformComment(this.postId, comment))
+        const results = response.map(comment => SauceplusCommentPager.createPlatformComment(this.postId, comment))
 
         this.hasMore = response.length === this.limit
         this.results = results
@@ -549,12 +549,12 @@ class FloatplaneCommentPager extends ContentPager {
             date: date_to_grayjay_datetime(new Date(comment.postDate)),
             rating: new RatingLikesDislikes(comment.likes, comment.dislikes),
             replyCount: comment.totalReplies,
-            getReplies: () => new FloatplaneReplyPager(postId, comment.id, 20)
+            getReplies: () => new SauceplusReplyPager(postId, comment.id, 20)
         })
     }
 }
 
-class FloatplaneReplyPager extends CommentPager {
+class SauceplusReplyPager extends CommentPager {
     private lastReplyId: string | null = null
 
     constructor(private postId: string, private commentId: string, private limit: number) {
@@ -565,7 +565,7 @@ class FloatplaneReplyPager extends CommentPager {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const response: CommentReply[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-        const results = response.map(reply => FloatplaneReplyPager.createReplyComment(postId, reply))
+        const results = response.map(reply => SauceplusReplyPager.createReplyComment(postId, reply))
 
         super(results, response.length === limit)
         if (response.length > 0) {
@@ -573,7 +573,7 @@ class FloatplaneReplyPager extends CommentPager {
         }
     }
 
-    override nextPage(this: FloatplaneReplyPager) {
+    override nextPage(this: SauceplusReplyPager) {
         if (!this.lastReplyId) return this
 
         const url = new URL(COMMENT_REPLIES_URL)
@@ -584,7 +584,7 @@ class FloatplaneReplyPager extends CommentPager {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const response: CommentReply[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-        const results = response.map(reply => FloatplaneReplyPager.createReplyComment(this.postId, reply))
+        const results = response.map(reply => SauceplusReplyPager.createReplyComment(this.postId, reply))
 
         this.hasMore = response.length === this.limit
         this.results = results

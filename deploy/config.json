@@ -1,12 +1,12 @@
 {
     "$schema": "https://github.com/MithrilGoat/GrayJay-Plugin-Schema/releases/latest/download/Schema.json",
-    "name": "Floatplane",
-    "description": "A content creation and video streaming website created by Floatplane Media Inc. and Linus Media Group.",
-    "author": "VoxelPrismatic",
-    "authorUrl": "https://github.com/voxelprismatic",
-    "platformUrl": "https://floatplane.com",
-    "sourceUrl": "https://github.com/kaidelorenzo/grayjay-floatplane/releases/latest/download/config.json",
-    "repositoryUrl": "https://github.com/kaidelorenzo/grayjay-floatplane",
+    "name": "Sauceplus",
+    "description": "A content creation and video streaming website created by Open Sauce Inc.",
+    "author": "Acidcoke",
+    "authorUrl": "https://github.com/acidcoke",
+    "platformUrl": "https://sauceplus.com",
+    "sourceUrl": "https://github.com/acidcoke/grayjay-sauceplus/releases/latest/download/config.json",
+    "repositoryUrl": "https://github.com/acidcoke/grayjay-sauceplus",
     "scriptUrl": "./script.js",
     "version": 6,
     "iconUrl": "./icon.png",
@@ -16,8 +16,8 @@
     ],
     "allowEval": false,
     "allowUrls": [
-        "www.floatplane.com",
-        "floatplane.com",
+        "www.sauceplus.com",
+        "sauceplus.com",
         "vod-download.floatplane.com",
         "cdn-vod-drm0.floatplane.com",
         "cdn-vod-drm1.floatplane.com",
@@ -52,20 +52,20 @@
         }
     ],
     "authentication": {
-        "loginUrl": "https://www.floatplane.com/login",
+        "loginUrl": "https://www.sauceplus.com/login",
         "allowedDomains": [
-            "floatplane.com",
-            "www.floatplane.com"
+            "sauceplus.com",
+            "www.sauceplus.com"
         ],
         "cookiesToFind": [
             "sails.sid"
         ]
     },
     "authenticationDesktop": {
-        "loginUrl": "https://www.floatplane.com/login",
+        "loginUrl": "https://www.sauceplus.com/login",
         "allowedDomains": [
-            "floatplane.com",
-            "www.floatplane.com"
+            "sauceplus.com",
+            "www.sauceplus.com"
         ],
         "cookiesToFind": [
             "sails.sid"
