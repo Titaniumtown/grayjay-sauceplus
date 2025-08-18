@@ -58,7 +58,8 @@
             "www.sauceplus.com"
         ],
         "cookiesToFind": [
-            "sails.sid"
+            "muxData",
+            "__Host-sp-sess"
         ]
     },
     "authenticationDesktop": {
@@ -68,7 +69,8 @@
             "www.sauceplus.com"
         ],
         "cookiesToFind": [
-            "sails.sid"
+            "muxData",
+            "__Host-sp-sess"
         ],
         "useMobileEmulation": false
     }
