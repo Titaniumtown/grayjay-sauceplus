@@ -39,8 +39,8 @@ const CREATOR_INFO_URL = `${BASE_API_URL}/v3/creator/info` as const
 const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/channel\/([\w-]+)/i
 const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 
-// this API reference makes everything super easy
-// https://jman012.github.io/FloatplaneAPIDocs/SwaggerUI-full/
+// this Floatplane API reference is somewhat useful
+// https://jamamp.github.io/FloatplaneAPIDocs/SwaggerUI/
 
 const local_http = http
 // const local_utility = utility
@@ -679,22 +679,28 @@ function create_video_source(
     variant: DeliveryVariant,
     media_type: MediaType
 ): VideoUrlSource | HLSSource {
+    // Sauce+ playback needs the site as referer/origin
+    const requestModifier = {
+        headers: {
+            "Referer": `${PLATFORM_URL}/`,
+            "Origin": PLATFORM_URL
+        },
+        options: {
+            applyAuthClient: local_state.client_id
+        }
+    }
     switch (media_type) {
         case "flat":
             return new VideoUrlSource({
                 width: variant.meta.video.width,
                 height: variant.meta.video.height,
-                container: variant.mimeType,
-                codec: variant.meta.video.codec,
+                container: variant.meta.video.mimeType,
+                codec: variant.meta.video.codecSimple,
                 name: variant.label,
                 bitrate: variant.meta.video.bitrate.average,
                 duration,
                 url: `${origin}${variant.url}`,
-                requestModifier: {
-                    options: {
-                        applyAuthClient: local_state.client_id
-                    }
-                }
+                requestModifier
             })
         case "hls.fmp4":
             return new HLSSource({
@@ -703,11 +709,7 @@ function create_video_source(
                 duration,
                 priority: false,
                 language: Language.UNKNOWN,
-                requestModifier: {
-                    options: {
-                        applyAuthClient: local_state.client_id
-                    }
-                }
+                requestModifier
             })
         case "hls.mpegts":
             return new HLSSource({
@@ -716,11 +718,7 @@ function create_video_source(
                 duration,
                 priority: false,
                 language: Language.UNKNOWN,
-                requestModifier: {
-                    options: {
-                        applyAuthClient: local_state.client_id
-                    }
-                }
+                requestModifier
             })
         default:
             throw assert_exhaustive(media_type, "unreachable")
