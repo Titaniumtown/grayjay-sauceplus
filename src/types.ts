@@ -31,6 +31,7 @@ export type CreatorInfoResponse = {
     readonly description: string
     readonly icon: ParentImage | null
     readonly cover: ParentImage | null
+    readonly defaultChannel: string
 }
 //#endregion
 
@@ -59,6 +60,7 @@ export interface Creator {
     readonly discoverable: boolean
     readonly subscriberCountDisplay: string
     readonly incomeDisplay: boolean
+    readonly defaultChannel: string
     readonly socialLinks?: object
 }
 interface CreatorWithLiveStream extends Creator {

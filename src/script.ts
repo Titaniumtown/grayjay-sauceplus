@@ -53,8 +53,8 @@ let local_state: State
 function post_url(postId: string): string {
     return `${PLATFORM_URL}/post/${postId}`
 }
-function channel_url(urlname: string): string {
-    return `${PLATFORM_URL}/channel/${urlname}`
+function channel_url(creator_urlname: string, channel_urlname: string): string {
+    return `${PLATFORM_URL}/channel/${creator_urlname}/home/${channel_urlname}`
 }
 function user_url(userId: string): string {
     return `${PLATFORM_URL}/user/${userId}`
@@ -140,7 +140,7 @@ function getHome(): ContentPager {
 function isChannelUrl(url: string): boolean {
     return CHANNEL_URL_REGEX.test(url)
 }
-function getChannel(channelUrl: string): PlatformChannel {
+function get_creator(channelUrl: string): CreatorInfoResponse {
     const urlname = channelUrl.match(CHANNEL_URL_REGEX)?.[1]
     if (!urlname) {
         throw new ScriptException(`Invalid channel URL: ${channelUrl}`)
@@ -155,6 +155,13 @@ function getChannel(channelUrl: string): PlatformChannel {
     if (!creator?.id) {
         throw new ScriptException(`Channel not found: ${urlname}`)
     }
+    return creator
+}
+function getChannel(channelUrl: string): PlatformChannel {
+    if (!bridge.isLoggedIn()) {
+        throw new LoginRequiredException(`login to watch ${PLATFORM}`)
+    }
+    const creator = get_creator(channelUrl)
 
     return new PlatformChannel({
         id: new PlatformID(PLATFORM, creator.id, plugin.config.id),
@@ -163,7 +170,7 @@ function getChannel(channelUrl: string): PlatformChannel {
         banner: creator.cover?.path ?? "",
         subscribers: -1,
         description: creator.description,
-        url: channel_url(creator.urlname),
+        url: channel_url(creator.urlname, creator.defaultChannel),
         links: {}
     })
 }
@@ -171,32 +178,10 @@ function getChannelCapabilities() {
     return new ResultCapabilities([], [], [])
 }
 function getChannelContents(channelUrl: string, _type: unknown, _order: unknown, _filters: unknown): ContentPager {
-    const urlname = channelUrl.match(CHANNEL_URL_REGEX)?.[1]
-    if (!urlname) {
-        return new ContentPager([], false)
+    if (!bridge.isLoggedIn()) {
+        throw new LoginRequiredException(`login to watch ${PLATFORM}`)
     }
-
-    // Look up creator ID from URL name
-    const namedUrl = new URL(CREATOR_NAMED_URL)
-    namedUrl.searchParams.set("creatorURL", urlname)
-
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const creatorResponse: CreatorInfoResponse | CreatorInfoResponse[] = JSON.parse(local_http.GET(namedUrl.toString(), { "User-Agent": USER_AGENT }, true).body)
-    const creator = Array.isArray(creatorResponse) ? creatorResponse[0] : creatorResponse
-    if (!creator?.id) {
-        return new ContentPager([], false)
-    }
-
-    const listUrl = new URL(LIST_URL)
-    listUrl.searchParams.set("limit", "20")
-    listUrl.searchParams.set("ids[0]", creator.id)
-
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const response: CreatorVideosResponse = JSON.parse(local_http.GET(listUrl.toString(), { "User-Agent": USER_AGENT }, true).body)
-    const results = response.blogPosts.map(create_platform_video).filter(x => x !== null)
-    const hasMore = response.lastElements.some(e => e.moreFetchable)
-
-    return new ChannelContentPager(creator.id, response.lastElements, results, hasMore)
+    return new HomePager([get_creator(channelUrl).id], 10)
 }
 //#endregion
 
@@ -222,7 +207,7 @@ function getUserSubscriptions(): string[] {
             local_http.GET(creatorUrl.toString(), { "User-Agent": USER_AGENT }, true).body
         )
 
-        channels.push(channel_url(creator.urlname))
+        channels.push(channel_url(creator.urlname, creator.defaultChannel))
     }
 
     return channels
@@ -303,7 +288,7 @@ function getContentDetails(url: string): PlatformContentDetails {
             description: response.text,
             thumbnails: create_thumbnails(response.thumbnail),
             author: new PlatformAuthorLink(
-                new PlatformID(PLATFORM, `${response.channel.creator}:${response.channel.id}`, plugin.config.id),
+                new PlatformID(PLATFORM, response.channel.creator, plugin.config.id),
                 response.channel.title,
                 ChannelUrlFromBlog(response),
                 response.channel.icon?.path ?? ""
@@ -374,7 +359,7 @@ function create_platform_video(blog: PostResult): PlatformVideo | null {
     return null
 }
 function ChannelUrlFromBlog(blog: Post): string {
-    return `${PLATFORM_URL}/channel/${blog.creator.urlname}/home/${blog.channel.urlname}`
+    return channel_url(blog.creator.urlname, blog.channel.urlname)
 }
 
 class HomePager extends ContentPager {
@@ -409,7 +394,7 @@ class HomePager extends ContentPager {
                 author: new PlatformAuthorLink(
                     new PlatformID(PLATFORM, post.creator.id, plugin.config.id),
                     post.creator.title,
-                    channel_url(post.creator.urlname),
+                    channel_url(post.creator.urlname, post.channel.urlname),
                     post.creator.icon?.path ?? ""
                 ),
                 datetime: date_to_grayjay_datetime(new Date()),
@@ -454,41 +439,6 @@ class HomePager extends ContentPager {
         return this
     }
     override hasMorePagers(this: HomePager): boolean {
-        return this.hasMore
-    }
-}
-
-class ChannelContentPager extends ContentPager {
-    private lastElements: CreatorStatus[]
-    constructor(
-        private readonly creatorId: string,
-        lastElements: CreatorStatus[],
-        results: PlatformVideo[],
-        hasMore: boolean
-    ) {
-        super(results, hasMore)
-        this.lastElements = lastElements
-    }
-    override nextPage(this: ChannelContentPager) {
-        const url = new URL(LIST_URL)
-        url.searchParams.set("limit", "20")
-        url.searchParams.set("ids[0]", this.creatorId)
-
-        const lastEl = this.lastElements.find(e => e.creatorId === this.creatorId)
-        if (lastEl?.blogPostId) {
-            url.searchParams.set("fetchAfter[0][creatorId]", this.creatorId)
-            url.searchParams.set("fetchAfter[0][blogPostId]", lastEl.blogPostId)
-            url.searchParams.set("fetchAfter[0][moreFetchable]", lastEl.moreFetchable.toString())
-        }
-
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: CreatorVideosResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-        this.lastElements = response.lastElements
-        this.hasMore = response.lastElements.some(e => e.moreFetchable)
-        this.results = response.blogPosts.map(create_platform_video).filter(x => x !== null)
-        return this
-    }
-    override hasMorePagers(this: ChannelContentPager): boolean {
         return this.hasMore
     }
 }
@@ -661,7 +611,7 @@ function create_platform_video_from_search(blog: SearchBlogPost): PlatformVideo 
         author: new PlatformAuthorLink(
             new PlatformID(PLATFORM, blog.creator.id, plugin.config.id),
             blog.creator.title,
-            channel_url(blog.creator.urlname),
+            `${PLATFORM_URL}/channel/${blog.creator.urlname}`,
             blog.creator.icon?.path ?? ""
         ),
         datetime: 0,
