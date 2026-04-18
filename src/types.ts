@@ -325,7 +325,7 @@ export type CommentReply = {
 type CommentUser = {
     readonly id: string
     readonly username: string
-    readonly profileImage: ParentImage
+    readonly profileImage: ParentImage | null
 }
 
 type InteractionCounts = {

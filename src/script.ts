@@ -445,21 +445,21 @@ class HomePager extends ContentPager {
 //#endregion
 
 //#region comment pagers
-class SauceplusCommentPager extends ContentPager {
+class SauceplusCommentPager extends CommentPager {
     private fetchAfter: string | null = null
-    override results: PlatformComment[]
 
     constructor(private postId: string, private limit: number) {
         const url = new URL(COMMENTS_URL)
         url.searchParams.set("blogPost", postId)
         url.searchParams.set("limit", limit.toString())
+        url.searchParams.set("sortBy", "createdAt")
+        url.searchParams.set("sortDirection", "DESC")
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const response: CommentResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
         const results = response.map(comment => SauceplusCommentPager.createPlatformComment(postId, comment))
 
         super(results, response.length === limit)
-        this.results = results
         if (response.length > 0) {
             this.fetchAfter = response[response.length - 1]?.id ?? ""
         }
@@ -471,6 +471,8 @@ class SauceplusCommentPager extends ContentPager {
         const url = new URL(COMMENTS_URL)
         url.searchParams.set("blogPost", this.postId)
         url.searchParams.set("limit", this.limit.toString())
+        url.searchParams.set("sortBy", "createdAt")
+        url.searchParams.set("sortDirection", "DESC")
         url.searchParams.set("fetchAfter", this.fetchAfter)
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
@@ -493,7 +495,7 @@ class SauceplusCommentPager extends ContentPager {
                 new PlatformID(PLATFORM, comment.user.id, plugin.config.id),
                 comment.user.username,
                 user_url(comment.user.id),
-                comment.user.profileImage.path
+                comment.user.profileImage?.path ?? ""
             ),
             message: comment.text,
             date: date_to_grayjay_datetime(new Date(comment.postDate)),
@@ -552,7 +554,7 @@ class SauceplusReplyPager extends CommentPager {
                 new PlatformID(PLATFORM, reply.user.id, plugin.config.id),
                 reply.user.username,
                 user_url(reply.user.id),
-                reply.user.profileImage.path
+                reply.user.profileImage?.path ?? ""
             ),
             message: reply.text,
             date: date_to_grayjay_datetime(new Date(reply.postDate)),
