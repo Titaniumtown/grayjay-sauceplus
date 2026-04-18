@@ -36,6 +36,7 @@ const COMMENT_REPLIES_URL = `${BASE_API_URL}/v3/comment/replies` as const
 const SEARCH_URL = `${BASE_API_URL}/v3/search` as const
 const CREATOR_NAMED_URL = `${BASE_API_URL}/v3/creator/named` as const
 const CREATOR_INFO_URL = `${BASE_API_URL}/v3/creator/info` as const
+const RELATED_URL = `${BASE_API_URL}/v3/content/related` as const
 const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/channel\/([\w-]+)/i
 const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 
@@ -56,6 +57,10 @@ function post_url(postId: string): string {
 function channel_url(creator_urlname: string, channel_urlname: string): string {
     return `${PLATFORM_URL}/channel/${creator_urlname}/home/${channel_urlname}`
 }
+function default_channel_url(creator: CreatorInfoResponse): string {
+    const channel = creator.channels.find(c => c.id === creator.defaultChannel) ?? creator.channels[0]
+    return channel_url(creator.urlname, channel?.urlname ?? "main")
+}
 function user_url(userId: string): string {
     return `${PLATFORM_URL}/user/${userId}`
 }
@@ -72,6 +77,7 @@ const local_source: SauceplusSource = {
     getContentDetails,
     getComments,
     getUserSubscriptions,
+    getContentRecommendations,
     getSearchCapabilities,
     search,
     isChannelUrl,
@@ -170,7 +176,7 @@ function getChannel(channelUrl: string): PlatformChannel {
         banner: creator.cover?.path ?? "",
         subscribers: -1,
         description: creator.description,
-        url: channel_url(creator.urlname, creator.defaultChannel),
+        url: default_channel_url(creator),
         links: {}
     })
 }
@@ -207,7 +213,13 @@ function getUserSubscriptions(): string[] {
             local_http.GET(creatorUrl.toString(), { "User-Agent": USER_AGENT }, true).body
         )
 
-        channels.push(channel_url(creator.urlname, creator.defaultChannel))
+        // a subscription covers every sub-channel of the creator
+        if (creator.channels.length === 0) {
+            channels.push(default_channel_url(creator))
+        }
+        for (const channel of creator.channels) {
+            channels.push(channel_url(creator.urlname, channel.urlname))
+        }
     }
 
     return channels
@@ -243,6 +255,22 @@ function getComments(url: string): CommentPager {
         throw new ScriptException("Invalid URL")
     }
     return new SauceplusCommentPager(post_id, 20)
+}
+//#endregion
+
+//#region recommendations
+function getContentRecommendations(url: string): ContentPager {
+    const post_id = url.match(POST_URL_REGEX)?.[1]
+    if (!post_id) {
+        return new ContentPager([], false)
+    }
+
+    const api_url = new URL(RELATED_URL)
+    api_url.searchParams.set("id", post_id)
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const posts: Post[] = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
 }
 //#endregion
 
@@ -300,7 +328,8 @@ function getContentDetails(url: string): PlatformContentDetails {
             isLive: false,
             video: videos,
             rating: new RatingLikesDislikes(response.likes, response.dislikes),
-            subtitles: []
+            subtitles: [],
+            getContentRecommendations: () => getContentRecommendations(url)
         })
     }
 

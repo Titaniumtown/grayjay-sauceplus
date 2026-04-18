@@ -4,7 +4,7 @@ export type SauceplusSource = Required<Omit<
         never, never, never[], never,
         never, never, never, Settings
     >,
-    "searchSuggestions" | "getSubComments" | "getSearchChannelContentsCapabilities" | "getLiveChatWindow" | "searchChannelContents" | "searchChannels" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getPlaybackTracker" | "getUserPlaylists" | "getContentRecommendations" | "getShorts"
+    "searchSuggestions" | "getSubComments" | "getSearchChannelContentsCapabilities" | "getLiveChatWindow" | "searchChannelContents" | "searchChannels" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getPlaybackTracker" | "getUserPlaylists" | "getShorts"
 >>
 
 export type Settings = {
@@ -31,6 +31,7 @@ export type CreatorInfoResponse = {
     readonly icon: ParentImage | null
     readonly cover: ParentImage | null
     readonly defaultChannel: string
+    readonly channels: Channel[]
 }
 //#endregion
 
