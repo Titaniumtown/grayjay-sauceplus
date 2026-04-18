@@ -8,7 +8,7 @@
     "sourceUrl": "https://github.com/acidcoke/grayjay-sauceplus/releases/latest/download/config.json",
     "repositoryUrl": "https://github.com/acidcoke/grayjay-sauceplus",
     "scriptUrl": "./script.js",
-    "version": 10,
+    "version": 11,
     "iconUrl": "./icon.png",
     "id": "9fe6145b-5a4b-4e41-b05c-c65836d4910e",
     "packages": [
@@ -45,13 +45,6 @@
                 "Legacy HLS",
                 "Flat MP4"
             ]
-        },
-        {
-            "variable": "log_toasts",
-            "name": "Toast Logging",
-            "description": "Will log details in toasts",
-            "type": "Boolean",
-            "default": "false"
         }
     ],
     "authentication": {
@@ -63,7 +56,8 @@
         "cookiesToFind": [
             "muxData",
             "__Host-sp-sess"
-        ]
+        ],
+        "loginWarning": "Enter password AND 2FA code. If Turnstile captcha fails, try Discord login."
     },
     "authenticationDesktop": {
         "loginUrl": "https://www.sauceplus.com/login",
@@ -75,6 +69,7 @@
             "muxData",
             "__Host-sp-sess"
         ],
+        "loginWarning": "Enter password AND 2FA code. If Turnstile captcha fails, try Discord login.",
         "useMobileEmulation": false
     },
     "captcha": {
@@ -84,6 +79,9 @@
         ]
     },
     "changelog": {
+        "11": [
+            "Fix: Cloudflare captcha."
+        ],
         "10": [
             "Feature: Enable Subscriptions.",
             "Feature: Enable Channels."

@@ -9,7 +9,6 @@ export type SauceplusSource = Required<Omit<
 
 export type Settings = {
     readonly stream_format: StreamFormat
-    readonly log_toasts: boolean
 }
 
 export const enum StreamFormat {

@@ -23,7 +23,7 @@ import {
 } from "./types.js"
 
 const PLATFORM = "Sauceplus"
-const USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:124.0) Gecko/20100101 Firefox/124.0"
+const USER_AGENT = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36"
 
 const PLATFORM_URL = "https://www.sauceplus.com"
 const BASE_API_URL = "https://www.sauceplus.com/api"
