@@ -10,8 +10,6 @@ import {
     type SauceplusSource,
     type ParentImage,
     type Post,
-    type SearchBlogPost,
-    type SearchResponse,
     type SubscriptionResponse,
     type VideoAttachment,
     type MediaType,
@@ -33,12 +31,12 @@ const DELIVERY_URL = `${BASE_API_URL}/v3/delivery/info` as const
 const LIST_URL = `${BASE_API_URL}/v3/content/creator/list` as const
 const COMMENTS_URL = `${BASE_API_URL}/v3/comment` as const
 const COMMENT_REPLIES_URL = `${BASE_API_URL}/v3/comment/replies` as const
-const SEARCH_URL = `${BASE_API_URL}/v3/search` as const
 const CREATOR_NAMED_URL = `${BASE_API_URL}/v3/creator/named` as const
 const CREATOR_INFO_URL = `${BASE_API_URL}/v3/creator/info` as const
 const RELATED_URL = `${BASE_API_URL}/v3/content/related` as const
 const PROGRESS_URL = `${BASE_API_URL}/v3/content/progress` as const
 const CREATOR_SEARCH_URL = `${BASE_API_URL}/v3/creator/list` as const
+const CREATOR_CONTENT_URL = `${BASE_API_URL}/v3/content/creator` as const
 const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/channel\/([\w-]+)/i
 const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 
@@ -83,7 +81,9 @@ const local_source: SauceplusSource = {
     getPlaybackTracker,
     getSearchCapabilities,
     search,
+    searchSuggestions,
     searchChannels,
+    searchChannelContents,
     isChannelUrl,
     getChannel,
     getChannelCapabilities,
@@ -235,21 +235,26 @@ function getUserSubscriptions(): string[] {
 function getSearchCapabilities() {
     return new ResultCapabilities([], [], [])
 }
-function search(query: string, _type: unknown, _order: unknown, _filters: unknown): ContentPager {
+function searchSuggestions(query: string): string[] {
     if (!bridge.isLoggedIn()) {
-        throw new LoginRequiredException("login to search")
+        throw new LoginRequiredException(`login to search ${PLATFORM}`)
     }
-
-    const url = new URL(SEARCH_URL)
-    url.searchParams.set("q", query)
-    url.searchParams.set("limit", "50")
+    const url = new URL(CREATOR_SEARCH_URL)
+    url.searchParams.set("search", query)
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const response: SearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-
-    const results = response.blogPosts.map(create_platform_video_from_search).filter(x => x !== null)
-
-    return new SearchPager(response, results, {})
+    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    const video_titles = creators.flatMap(creator => search_creator_posts(creator.id, query, 5).map(post => post.title))
+    return [...new Set([...creators.map(creator => creator.title), ...video_titles])]
+}
+function search(query: string, _type: unknown, _order: unknown, _filters: unknown): ContentPager {
+    if (!bridge.isLoggedIn()) {
+        throw new LoginRequiredException(`login to search ${PLATFORM}`)
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(CREATOR_SEARCH_URL, { "User-Agent": USER_AGENT }, true).body)
+    const posts = creators.flatMap(creator => search_creator_posts(creator.id, query, 20))
+    return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
 }
 function searchChannels(query: string): ChannelPager {
     const url = new URL(CREATOR_SEARCH_URL)
@@ -258,6 +263,23 @@ function searchChannels(query: string): ChannelPager {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
     return new ChannelPager(creators.map(creator_to_channel), false)
+}
+function searchChannelContents(channelUrl: string, query: string, _type: unknown, _order: unknown, _filters: unknown): ContentPager {
+    if (!bridge.isLoggedIn()) {
+        throw new LoginRequiredException(`login to search ${PLATFORM}`)
+    }
+    const posts = search_creator_posts(get_creator(channelUrl).id, query, 20)
+    return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
+}
+function search_creator_posts(creator_id: string, query: string, limit: number): Post[] {
+    const url = new URL(CREATOR_CONTENT_URL)
+    url.searchParams.set("id", creator_id)
+    url.searchParams.set("search", query)
+    url.searchParams.set("limit", limit.toString())
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const response: CreatorVideosResponse | Post[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    return Array.isArray(response) ? response : response.blogPosts
 }
 //#endregion
 
@@ -645,66 +667,6 @@ class SauceplusReplyPager extends CommentPager {
             getReplies: () => new CommentPager([], false)
         })
     }
-}
-
-class SearchPager extends ContentPager {
-    private response: SearchResponse
-
-    constructor(response: SearchResponse, initialResults: PlatformVideo[], _filter: unknown) {
-        super(initialResults, false)
-        this.response = response
-    }
-
-    override nextPage(this: SearchPager) {
-        const url = new URL(SEARCH_URL)
-        url.searchParams.set("q", "")
-        url.searchParams.set("limit", "50")
-
-        let has_more = false
-
-        this.response.creators.forEach((creator) => {
-            url.searchParams.set(`creators[${has_more.toString()}]`, creator.id)
-            has_more = true
-        })
-
-        this.response.blogPosts.forEach((post) => {
-            url.searchParams.set(`blogPosts[${has_more.toString()}]`, post.id)
-            has_more = true
-        })
-
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        this.response = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-        this.results = this.response.blogPosts.map(create_platform_video_from_search).filter(x => x !== null)
-        this.hasMore = has_more
-
-        return this
-    }
-}
-
-function create_platform_video_from_search(blog: SearchBlogPost): PlatformVideo | null {
-    if (!blog.thumbnail) {
-        return null
-    }
-
-    return new PlatformVideo({
-        id: new PlatformID(PLATFORM, blog.id, plugin.config.id),
-        name: blog.title,
-        thumbnails: new Thumbnails([blog.thumbnail].map(
-            (t) => new Thumbnail(t.path, t.height)
-        )),
-        author: new PlatformAuthorLink(
-            new PlatformID(PLATFORM, blog.creator.id, plugin.config.id),
-            blog.creator.title,
-            `${PLATFORM_URL}/channel/${blog.creator.urlname}`,
-            blog.creator.icon?.path ?? ""
-        ),
-        datetime: 0,
-        duration: 0,
-        viewCount: 0,
-        url: post_url(blog.id),
-        shareUrl: post_url(blog.id),
-        isLive: false
-    })
 }
 
 function create_video_source(

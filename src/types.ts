@@ -4,7 +4,7 @@ export type SauceplusSource = Required<Omit<
         never, never, never[], never,
         never, never, never, Settings
     >,
-    "searchSuggestions" | "getSubComments" | "getSearchChannelContentsCapabilities" | "getLiveChatWindow" | "searchChannelContents" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getUserPlaylists" | "getShorts"
+    "getSubComments" | "getSearchChannelContentsCapabilities" | "getLiveChatWindow" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getUserPlaylists" | "getShorts"
 >>
 
 export type Settings = {
@@ -249,37 +249,6 @@ export type CreatorStatus = {
     readonly moreFetchable: boolean
     readonly creatorId: string
     readonly blogPostId: string
-}
-
-export type SearchResponse = {
-    readonly creators: SearchCreator[]
-    readonly blogPosts: SearchBlogPost[]
-}
-
-export type SearchCreator = {
-    readonly id: string
-    readonly title: string
-    readonly urlname: string
-    readonly description: string
-    readonly icon: ParentImage | null
-}
-
-export type SearchBlogPost = {
-    readonly id: string
-    readonly title: string
-    readonly text: string
-    readonly creator: SearchCreator
-    readonly thumbnail: ParentImage | null
-}
-
-export type SearchCapabilities = {
-    readonly creators: boolean
-    readonly blogPosts: boolean
-}
-
-export type SearchFilter = {
-    readonly creators?: boolean
-    readonly blogPosts?: boolean
 }
 //#endregion
 
