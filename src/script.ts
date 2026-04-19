@@ -37,6 +37,7 @@ const SEARCH_URL = `${BASE_API_URL}/v3/search` as const
 const CREATOR_NAMED_URL = `${BASE_API_URL}/v3/creator/named` as const
 const CREATOR_INFO_URL = `${BASE_API_URL}/v3/creator/info` as const
 const RELATED_URL = `${BASE_API_URL}/v3/content/related` as const
+const PROGRESS_URL = `${BASE_API_URL}/v3/content/progress` as const
 const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/channel\/([\w-]+)/i
 const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 
@@ -78,6 +79,7 @@ const local_source: SauceplusSource = {
     getComments,
     getUserSubscriptions,
     getContentRecommendations,
+    getPlaybackTracker,
     getSearchCapabilities,
     search,
     isChannelUrl,
@@ -271,6 +273,46 @@ function getContentRecommendations(url: string): ContentPager {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const posts: Post[] = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": USER_AGENT }, true).body)
     return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
+}
+//#endregion
+
+//#region playback
+class SauceplusPlaybackTracker extends PlaybackTracker {
+    constructor(private readonly attachment_ids: string[]) {
+        super(60_000)
+    }
+    override onInit(seconds: number): void {
+        this.report(seconds)
+    }
+    override onProgress(seconds: number, _is_playing: boolean): void {
+        this.report(seconds)
+    }
+    private report(seconds: number): void {
+        for (const id of this.attachment_ids) {
+            local_http.POST(
+                PROGRESS_URL,
+                JSON.stringify({ id, contentType: "video", progress: Math.floor(seconds) }),
+                { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+                true
+            )
+        }
+    }
+}
+function getPlaybackTracker(url: string): PlaybackTracker | null {
+    const post_id = url.match(POST_URL_REGEX)?.[1]
+    if (!post_id) {
+        return null
+    }
+
+    const api_url = new URL(POST_URL)
+    api_url.searchParams.set("id", post_id)
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const response: PostResult = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    if ("message" in response || !response.metadata.hasVideo || response.videoAttachments.length === 0) {
+        return null
+    }
+    return new SauceplusPlaybackTracker(response.videoAttachments.map(v => v.id))
 }
 //#endregion
 
