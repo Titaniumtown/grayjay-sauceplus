@@ -4,7 +4,7 @@ export type SauceplusSource = Required<Omit<
         never, never, never[], never,
         never, never, never, Settings
     >,
-    "searchSuggestions" | "getSubComments" | "getSearchChannelContentsCapabilities" | "getLiveChatWindow" | "searchChannelContents" | "searchChannels" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getUserPlaylists" | "getShorts"
+    "searchSuggestions" | "getSubComments" | "getSearchChannelContentsCapabilities" | "getLiveChatWindow" | "searchChannelContents" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getUserPlaylists" | "getShorts"
 >>
 
 export type Settings = {

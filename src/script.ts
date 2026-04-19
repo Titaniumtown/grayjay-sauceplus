@@ -38,6 +38,7 @@ const CREATOR_NAMED_URL = `${BASE_API_URL}/v3/creator/named` as const
 const CREATOR_INFO_URL = `${BASE_API_URL}/v3/creator/info` as const
 const RELATED_URL = `${BASE_API_URL}/v3/content/related` as const
 const PROGRESS_URL = `${BASE_API_URL}/v3/content/progress` as const
+const CREATOR_SEARCH_URL = `${BASE_API_URL}/v3/creator/list` as const
 const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/channel\/([\w-]+)/i
 const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 
@@ -82,6 +83,7 @@ const local_source: SauceplusSource = {
     getPlaybackTracker,
     getSearchCapabilities,
     search,
+    searchChannels,
     isChannelUrl,
     getChannel,
     getChannelCapabilities,
@@ -165,12 +167,7 @@ function get_creator(channelUrl: string): CreatorInfoResponse {
     }
     return creator
 }
-function getChannel(channelUrl: string): PlatformChannel {
-    if (!bridge.isLoggedIn()) {
-        throw new LoginRequiredException(`login to watch ${PLATFORM}`)
-    }
-    const creator = get_creator(channelUrl)
-
+function creator_to_channel(creator: CreatorInfoResponse): PlatformChannel {
     return new PlatformChannel({
         id: new PlatformID(PLATFORM, creator.id, plugin.config.id),
         name: creator.title,
@@ -181,6 +178,12 @@ function getChannel(channelUrl: string): PlatformChannel {
         url: default_channel_url(creator),
         links: {}
     })
+}
+function getChannel(channelUrl: string): PlatformChannel {
+    if (!bridge.isLoggedIn()) {
+        throw new LoginRequiredException(`login to watch ${PLATFORM}`)
+    }
+    return creator_to_channel(get_creator(channelUrl))
 }
 function getChannelCapabilities() {
     return new ResultCapabilities([], [], [])
@@ -247,6 +250,14 @@ function search(query: string, _type: unknown, _order: unknown, _filters: unknow
     const results = response.blogPosts.map(create_platform_video_from_search).filter(x => x !== null)
 
     return new SearchPager(response, results, {})
+}
+function searchChannels(query: string): ChannelPager {
+    const url = new URL(CREATOR_SEARCH_URL)
+    url.searchParams.set("search", query)
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    return new ChannelPager(creators.map(creator_to_channel), false)
 }
 //#endregion
 
