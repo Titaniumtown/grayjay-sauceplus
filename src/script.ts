@@ -134,16 +134,10 @@ function getHome(): ContentPager {
     if (!bridge.isLoggedIn()) {
         throw new LoginRequiredException(`login to watch ${PLATFORM}`)
     }
+    // like the site's browse page, the home feed covers every creator, not just subscriptions
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const response: SubscriptionResponse[] = JSON.parse(local_http.GET(SUBSCRIPTIONS_URL, { "User-Agent": USER_AGENT }, true).body)
-
-    if (response.length === 0) {
-        return new ContentPager([], false)
-    }
-
-    const limit = 20
-    const pager = new HomePager(response.map(c => c.creator), limit)
-    return pager
+    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(CREATOR_SEARCH_URL, { "User-Agent": USER_AGENT }, true).body)
+    return new HomePager(creators.map(c => c.id), 20)
 }
 //#endregion
 
@@ -486,13 +480,14 @@ function ChannelUrlFromBlog(blog: Post): string {
 
 class HomePager extends ContentPager {
     private readonly creators: Record<string, CreatorStatus>
-    constructor(creator_ids: string[], private readonly limit: number) {
-        const url = new URL(LIST_URL)
-        url.searchParams.set("limit", limit.toString())
-        creator_ids.forEach((creator_id, index) => { url.searchParams.set(`ids[${index.toString()}]`, creator_id) })
-
+    constructor(private readonly creator_ids: string[], private readonly limit: number) {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: CreatorVideosResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: CreatorVideosResponse = JSON.parse(local_http.POST(
+            LIST_URL,
+            JSON.stringify({ ids: creator_ids, limit }),
+            { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+            true
+        ).body)
 
         const creators: Record<string, CreatorStatus> = {}
         let has_more = false
@@ -501,7 +496,7 @@ class HomePager extends ContentPager {
             has_more ||= data.moreFetchable
         }
 
-        // Check for livestreams from subscribed creators
+        // Check for livestreams from the listed creators
         const livestreams = response.blogPosts.filter((post): post is PostWithLivestream => {
             if (post.creator.liveStream && !post.creator.liveStream.offline) {
                 return true
@@ -535,20 +530,19 @@ class HomePager extends ContentPager {
         this.creators = creators
     }
     override nextPage(this: HomePager) {
-        const url = new URL(LIST_URL)
-        url.searchParams.set("limit", this.limit.toString())
-        Object.values(this.creators).forEach((creator, index) => {
-            url.searchParams.set(`ids[${index.toString()}]`, creator.creatorId)
-
-            if (creator.blogPostId) {
-                url.searchParams.set(`fetchAfter[${index.toString()}][creatorId]`, creator.creatorId)
-                url.searchParams.set(`fetchAfter[${index.toString()}][blogPostId]`, creator.blogPostId)
-                url.searchParams.set(`fetchAfter[${index.toString()}][moreFetchable]`, creator.moreFetchable.toString())
-            }
-        })
+        const fetchAfter = Object.values(this.creators).map(c => ({
+            creatorId: c.creatorId,
+            blogPostId: c.blogPostId,
+            moreFetchable: c.moreFetchable
+        }))
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: CreatorVideosResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: CreatorVideosResponse = JSON.parse(local_http.POST(
+            LIST_URL,
+            JSON.stringify({ ids: this.creator_ids, limit: this.limit, fetchAfter }),
+            { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+            true
+        ).body)
 
         let has_more = false
         for (const data of response.lastElements) {
