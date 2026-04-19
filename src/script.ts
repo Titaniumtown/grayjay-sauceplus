@@ -2,6 +2,7 @@
 import {
     type CommentReply,
     type CommentResponse,
+    type ContentProgress,
     type CreatorInfoResponse,
     type CreatorStatus,
     type CreatorVideosResponse,
@@ -311,17 +312,35 @@ function getContentRecommendations(url: string): ContentPager {
 
 //#region playback
 class SauceplusPlaybackTracker extends PlaybackTracker {
-    constructor(private readonly attachment_ids: string[]) {
+    private last_seconds = 0
+    constructor(private readonly post_id: string, private readonly attachments: VideoAttachment[]) {
         super(60_000)
     }
     override onInit(seconds: number): void {
-        this.report(seconds)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        const response: ContentProgress[] = JSON.parse(local_http.POST(
+            PROGRESS_URL,
+            JSON.stringify({ ids: [this.post_id], contentType: "blogPost" }),
+            { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+            true
+        ).body)
+        // saved progress is a percentage of the post's first video
+        const saved_percent = response.find(p => p.id === this.post_id)?.progress ?? 0
+        const saved_seconds = saved_percent / 100 * (this.attachments[0]?.duration ?? 0)
+        this.last_seconds = Math.max(seconds, saved_seconds)
+        this.report(this.last_seconds)
     }
-    override onProgress(seconds: number, _is_playing: boolean): void {
-        this.report(seconds)
+    override onProgress(seconds: number, is_playing: boolean): void {
+        this.last_seconds = seconds
+        if (is_playing) {
+            this.report(seconds)
+        }
+    }
+    override onConcluded(): void {
+        this.report(this.last_seconds)
     }
     private report(seconds: number): void {
-        for (const id of this.attachment_ids) {
+        for (const { id } of this.attachments) {
             local_http.POST(
                 PROGRESS_URL,
                 JSON.stringify({ id, contentType: "video", progress: Math.floor(seconds) }),
@@ -345,7 +364,7 @@ function getPlaybackTracker(url: string): PlaybackTracker | null {
     if ("message" in response || !response.metadata.hasVideo || response.videoAttachments.length === 0) {
         return null
     }
-    return new SauceplusPlaybackTracker(response.videoAttachments.map(v => v.id))
+    return new SauceplusPlaybackTracker(post_id, response.videoAttachments)
 }
 //#endregion
 

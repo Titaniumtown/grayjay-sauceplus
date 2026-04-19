@@ -250,6 +250,11 @@ export type CreatorStatus = {
     readonly creatorId: string
     readonly blogPostId: string
 }
+export type ContentProgress = {
+    readonly id: string
+    /** percent of the content watched */
+    readonly progress: number
+}
 //#endregion
 
 //#region Comments
