@@ -3,6 +3,8 @@ import {
     type CommentReply,
     type CommentResponse,
     type ContentProgress,
+    type ContentSearchDocument,
+    type ContentSearchResponse,
     type CreatorInfoResponse,
     type CreatorStatus,
     type CreatorVideosResponse,
@@ -38,6 +40,7 @@ const RELATED_URL = `${BASE_API_URL}/v3/content/related` as const
 const PROGRESS_URL = `${BASE_API_URL}/v3/content/progress` as const
 const CREATOR_SEARCH_URL = `${BASE_API_URL}/v3/creator/list` as const
 const CREATOR_CONTENT_URL = `${BASE_API_URL}/v3/content/creator` as const
+const CONTENT_SEARCH_URL = `${BASE_API_URL}/v3/content/search` as const
 const CHANNEL_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/channel\/([\w-]+)/i
 const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 
@@ -246,10 +249,7 @@ function search(query: string, _type: unknown, _order: unknown, _filters: unknow
     if (!bridge.isLoggedIn()) {
         throw new LoginRequiredException(`login to search ${PLATFORM}`)
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(CREATOR_SEARCH_URL, { "User-Agent": USER_AGENT }, true).body)
-    const posts = creators.flatMap(creator => search_creator_posts(creator.id, query, 20))
-    return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
+    return new GlobalSearchPager(query, 20)
 }
 function searchChannels(query: string): ChannelPager {
     const url = new URL(CREATOR_SEARCH_URL)
@@ -275,6 +275,55 @@ function search_creator_posts(creator_id: string, query: string, limit: number):
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const response: CreatorVideosResponse | Post[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
     return Array.isArray(response) ? response : response.blogPosts
+}
+class GlobalSearchPager extends ContentPager {
+    private page = 1
+    constructor(private readonly query: string, private readonly per_page: number) {
+        const response = GlobalSearchPager.fetch(query, 1, per_page)
+        super(response.hits.map(hit => create_platform_video_from_search(hit.document)).filter(x => x !== null), per_page < response.found)
+    }
+    private static fetch(query: string, page: number, per_page: number): ContentSearchResponse {
+        const url = new URL(CONTENT_SEARCH_URL)
+        url.searchParams.set("text", query)
+        url.searchParams.set("page", page.toString())
+        url.searchParams.set("perPage", per_page.toString())
+
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        return response
+    }
+    override nextPage(this: GlobalSearchPager) {
+        this.page += 1
+        const response = GlobalSearchPager.fetch(this.query, this.page, this.per_page)
+        this.results = response.hits.map(hit => create_platform_video_from_search(hit.document)).filter(x => x !== null)
+        this.hasMore = this.page * this.per_page < response.found
+        return this
+    }
+    override hasMorePagers(this: GlobalSearchPager): boolean {
+        return this.hasMore
+    }
+}
+function create_platform_video_from_search(doc: ContentSearchDocument): PlatformVideo | null {
+    if (!doc.metadata.hasVideo) {
+        return null
+    }
+    return new PlatformVideo({
+        id: new PlatformID(PLATFORM, doc.id, plugin.config.id),
+        name: doc.title,
+        thumbnails: create_thumbnails(doc.thumbnail),
+        author: new PlatformAuthorLink(
+            new PlatformID(PLATFORM, `${doc.creator.id}:${doc.channel.id}`, plugin.config.id),
+            doc.channel.title,
+            channel_url(doc.creator.urlname, doc.channel.urlname),
+            doc.channel.icon?.path ?? ""
+        ),
+        datetime: date_to_grayjay_datetime(new Date(doc.releaseDate)),
+        duration: doc.metadata.videoDuration,
+        viewCount: 0,
+        url: post_url(doc.id),
+        shareUrl: post_url(doc.id),
+        isLive: false
+    })
 }
 //#endregion
 
