@@ -237,13 +237,13 @@ function searchSuggestions(query: string): string[] {
     if (!bridge.isLoggedIn()) {
         throw new LoginRequiredException(`login to search ${PLATFORM}`)
     }
-    const url = new URL(CREATOR_SEARCH_URL)
-    url.searchParams.set("search", query)
+    const url = new URL(CONTENT_SEARCH_URL)
+    url.searchParams.set("text", query)
+    url.searchParams.set("perPage", "5")
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-    const video_titles = creators.flatMap(creator => search_creator_posts(creator.id, query, 5).map(post => post.title))
-    return [...new Set([...creators.map(creator => creator.title), ...video_titles])]
+    const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    return [...new Set(response.hits.map(hit => hit.document.title))]
 }
 function search(query: string, _type: unknown, _order: unknown, _filters: unknown): ContentPager {
     if (!bridge.isLoggedIn()) {
