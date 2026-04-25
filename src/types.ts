@@ -1,11 +1,47 @@
 //#region custom types
 export type SauceplusSource = Required<Omit<
     Source<
-        never, never, never[], never,
-        never, never, never, Settings
+        Filters, FilterOptions, FilterGroups, OtherFilters,
+        SauceplusSearchType, never, SauceplusChannelSearchType, Settings
     >,
-    "getSubComments" | "getSearchChannelContentsCapabilities" | "getLiveChatWindow" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getUserPlaylists" | "getShorts"
+    "getSubComments" | "getLiveChatWindow" | "isPlaylistUrl" | "getPlaylist" | "searchPlaylists" | "getChannelPlaylists" | "getUserPlaylists" | "getShorts"
 >>
+
+export type SauceplusSearchType = typeof Type.Feed.Videos
+export type SauceplusChannelSearchType = typeof Type.Feed.Videos
+
+export type Filters = "DATE_FILTER" | "DURATION_FILTER" | "CONTENT_TYPE_FILTER"
+
+export const enum DateOptions {
+    last_hour = "Last hour",
+    today = "Today",
+    last_week = "Last week",
+    last_month = "Last month",
+    last_year = "Last year"
+}
+
+export const enum DurationOptions {
+    short = "Short (< 4 min)",
+    medium = "Medium (4-20 min)",
+    long = "Long (> 20 min)"
+}
+
+export const enum ContentTypeOptions {
+    video = "Video",
+    audio = "Audio",
+    picture = "Picture",
+    text = "Text"
+}
+
+export type FilterOptions = DateOptions | DurationOptions | ContentTypeOptions
+
+export type FilterGroups = FilterGroup<Filters, FilterOptions, FilterCapability<FilterOptions>[]>[]
+
+export type OtherFilters = {
+    readonly DATE_FILTER?: DateOptions[]
+    readonly DURATION_FILTER?: DurationOptions[]
+    readonly CONTENT_TYPE_FILTER?: ContentTypeOptions[]
+}
 
 export type Settings = {
     readonly stream_format: StreamFormat

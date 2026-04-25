@@ -2,6 +2,15 @@
 import {
     type CommentReply,
     type CommentResponse,
+    ContentTypeOptions,
+    DateOptions,
+    DurationOptions,
+    type FilterGroups,
+    type FilterOptions,
+    type Filters,
+    type OtherFilters,
+    type SauceplusChannelSearchType,
+    type SauceplusSearchType,
     type ContentProgress,
     type ContentSearchDocument,
     type ContentSearchResponse,
@@ -84,6 +93,7 @@ const local_source: SauceplusSource = {
     getContentRecommendations,
     getPlaybackTracker,
     getSearchCapabilities,
+    getSearchChannelContentsCapabilities,
     search,
     searchSuggestions,
     searchChannels,
@@ -94,11 +104,7 @@ const local_source: SauceplusSource = {
     getChannelContents,
 }
 init_source(local_source)
-function init_source<
-    ChannelTypes extends never,
-    SearchTypes extends never,
-    ChannelSearchTypes extends never
->(local_source: Source<never, never, never[], never, ChannelTypes, SearchTypes, ChannelSearchTypes, Settings>) {
+function init_source(local_source: SauceplusSource) {
     for (const method_key of Object.keys(local_source)) {
         // @ts-expect-error assign to readonly constant source object
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
@@ -110,6 +116,10 @@ function init_source<
 //#region enable
 function enable(_conf: SourceConfig, settings: Settings, saved_state?: string | null) {
     local_settings = settings
+
+    if (!bridge.isLoggedIn()) {
+        throw new LoginRequiredException(`login to watch ${PLATFORM}`)
+    }
 
     const client_id = local_http.getDefaultClient(true).clientId
     if (client_id === undefined) {
@@ -230,8 +240,25 @@ function getUserSubscriptions(): string[] {
 //#endregion
 
 //#region search
-function getSearchCapabilities() {
-    return new ResultCapabilities([], [], [])
+function getSearchCapabilities(): ResultCapabilities<Filters, FilterOptions, FilterGroups, SauceplusSearchType> {
+    return new ResultCapabilities([Type.Feed.Videos], [Type.Order.Chronological, "Oldest"], search_filter_groups())
+}
+function getSearchChannelContentsCapabilities(): ResultCapabilities<Filters, FilterOptions, FilterGroups, SauceplusChannelSearchType> {
+    const content_types = [ContentTypeOptions.video, ContentTypeOptions.audio, ContentTypeOptions.picture, ContentTypeOptions.text]
+    return new ResultCapabilities(
+        [Type.Feed.Videos],
+        [Type.Order.Chronological, "Oldest"],
+        [...search_filter_groups(), filter_group("Content Type", "CONTENT_TYPE_FILTER", content_types, true)]
+    )
+}
+function search_filter_groups(): FilterGroups {
+    return [
+        filter_group("Upload Date", "DATE_FILTER", [DateOptions.last_hour, DateOptions.today, DateOptions.last_week, DateOptions.last_month, DateOptions.last_year], false),
+        filter_group("Duration", "DURATION_FILTER", [DurationOptions.short, DurationOptions.medium, DurationOptions.long], false)
+    ]
+}
+function filter_group(name: string, id: Filters, options: FilterOptions[], is_multi_select: boolean): FilterGroups[number] {
+    return new FilterGroup(name, options.map(option => new FilterCapability(option, option, option)), is_multi_select, id)
 }
 function searchSuggestions(query: string): string[] {
     if (!bridge.isLoggedIn()) {
@@ -245,11 +272,11 @@ function searchSuggestions(query: string): string[] {
     const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
     return [...new Set(response.hits.map(hit => hit.document.title))]
 }
-function search(query: string, _type: unknown, _order: unknown, _filters: unknown): ContentPager {
+function search(query: string, _type: SauceplusSearchType | null, order: Order | null, filters: OtherFilters | null): ContentPager {
     if (!bridge.isLoggedIn()) {
         throw new LoginRequiredException(`login to search ${PLATFORM}`)
     }
-    return new GlobalSearchPager(query, 20)
+    return new GlobalSearchPager(query, 20, order, filters)
 }
 function searchChannels(query: string): ChannelPager {
     const url = new URL(CREATOR_SEARCH_URL)
@@ -259,34 +286,113 @@ function searchChannels(query: string): ChannelPager {
     const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
     return new ChannelPager(creators.map(creator_to_channel), false)
 }
-function searchChannelContents(channelUrl: string, query: string, _type: unknown, _order: unknown, _filters: unknown): ContentPager {
+function searchChannelContents(
+    channelUrl: string,
+    query: string,
+    _type: SauceplusChannelSearchType | null,
+    order: Order | null,
+    filters: FilterQuery<Filters> | null
+): ContentPager {
     if (!bridge.isLoggedIn()) {
         throw new LoginRequiredException(`login to search ${PLATFORM}`)
     }
-    const posts = search_creator_posts(get_creator(channelUrl).id, query, 20)
-    return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
-}
-function search_creator_posts(creator_id: string, query: string, limit: number): Post[] {
     const url = new URL(CREATOR_CONTENT_URL)
-    url.searchParams.set("id", creator_id)
+    url.searchParams.set("id", get_creator(channelUrl).id)
     url.searchParams.set("search", query)
-    url.searchParams.set("limit", limit.toString())
+    url.searchParams.set("limit", "20")
+    set_search_params(url, order, filters, ["fromDuration", "toDuration"])
+    const content_type_params = new Map<string, string>([
+        [ContentTypeOptions.video, "hasVideo"],
+        [ContentTypeOptions.audio, "hasAudio"],
+        [ContentTypeOptions.picture, "hasPicture"],
+        [ContentTypeOptions.text, "hasText"]
+    ])
+    for (const content_type of filters?.CONTENT_TYPE_FILTER ?? []) {
+        const param = content_type_params.get(content_type)
+        if (param !== undefined) {
+            url.searchParams.set(param, "true")
+        }
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const response: CreatorVideosResponse | Post[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
-    return Array.isArray(response) ? response : response.blogPosts
+    const posts = Array.isArray(response) ? response : response.blogPosts
+    return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
+}
+/**
+ * Sets the sort order and the upload date and duration filters.
+ * The search endpoints name the duration bounds differently.
+ */
+function set_search_params(
+    url: URL,
+    order: Order | null,
+    filters: Partial<Record<Filters, readonly string[]>> | null,
+    [min_duration_param, max_duration_param]: readonly [string, string]
+): void {
+    if (order !== null) {
+        url.searchParams.set("sort", order === "Oldest" ? "ASC" : "DESC")
+    }
+
+    const date_window_ms = upload_date_window_ms(filters?.DATE_FILTER?.[0])
+    if (date_window_ms !== null) {
+        url.searchParams.set("fromDate", new Date(Date.now() - date_window_ms).toISOString())
+    }
+
+    const { min, max } = duration_range_seconds(filters?.DURATION_FILTER?.[0])
+    if (min !== undefined) {
+        url.searchParams.set(min_duration_param, min.toString())
+    }
+    if (max !== undefined) {
+        url.searchParams.set(max_duration_param, max.toString())
+    }
+}
+function upload_date_window_ms(option: string | undefined): number | null {
+    const hour = 60 * 60 * 1000
+    const day = 24 * hour
+    switch (option) {
+        case DateOptions.last_hour:
+            return hour
+        case DateOptions.today:
+            return day
+        case DateOptions.last_week:
+            return 7 * day
+        case DateOptions.last_month:
+            return 30 * day
+        case DateOptions.last_year:
+            return 365 * day
+        default:
+            return null
+    }
+}
+function duration_range_seconds(option: string | undefined): { min?: number, max?: number } {
+    switch (option) {
+        case DurationOptions.short:
+            return { max: 240 }
+        case DurationOptions.medium:
+            return { min: 240, max: 1200 }
+        case DurationOptions.long:
+            return { min: 1200 }
+        default:
+            return {}
+    }
 }
 class GlobalSearchPager extends ContentPager {
     private page = 1
-    constructor(private readonly query: string, private readonly per_page: number) {
-        const response = GlobalSearchPager.fetch(query, 1, per_page)
+    constructor(
+        private readonly query: string,
+        private readonly per_page: number,
+        private readonly order: Order | null,
+        private readonly filters: OtherFilters | null
+    ) {
+        const response = GlobalSearchPager.fetch(query, 1, per_page, order, filters)
         super(response.hits.map(hit => create_platform_video_from_search(hit.document)).filter(x => x !== null), per_page < response.found)
     }
-    private static fetch(query: string, page: number, per_page: number): ContentSearchResponse {
+    private static fetch(query: string, page: number, per_page: number, order: Order | null, filters: OtherFilters | null): ContentSearchResponse {
         const url = new URL(CONTENT_SEARCH_URL)
         url.searchParams.set("text", query)
         url.searchParams.set("page", page.toString())
         url.searchParams.set("perPage", per_page.toString())
+        set_search_params(url, order, filters, ["minDuration", "maxDuration"])
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
@@ -294,7 +400,7 @@ class GlobalSearchPager extends ContentPager {
     }
     override nextPage(this: GlobalSearchPager) {
         this.page += 1
-        const response = GlobalSearchPager.fetch(this.query, this.page, this.per_page)
+        const response = GlobalSearchPager.fetch(this.query, this.page, this.per_page, this.order, this.filters)
         this.results = response.hits.map(hit => create_platform_video_from_search(hit.document)).filter(x => x !== null)
         this.hasMore = this.page * this.per_page < response.found
         return this
