@@ -78,6 +78,13 @@
             "_cfuvid"
         ]
     },
+    "captchaDesktop": {
+        "cookiesToFind": [
+            "cf_clearance",
+            "_cfuvid"
+        ],
+        "useMobileEmulation": false
+    },
     "changelog": {
         "30": [
             "Fix: Re-enable LoginRequiredException in enable() so plugin prompts login on activation."
