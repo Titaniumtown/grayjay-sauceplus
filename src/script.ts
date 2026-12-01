@@ -317,13 +317,12 @@ class SauceplusPlaybackTracker extends PlaybackTracker {
         super(60_000)
     }
     override onInit(seconds: number): void {
+        const url = new URL(PROGRESS_URL)
+        url.searchParams.set("ids[0]", this.post_id)
+        url.searchParams.set("contentType", "blogPost")
+
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: ContentProgress[] = JSON.parse(local_http.POST(
-            PROGRESS_URL,
-            JSON.stringify({ ids: [this.post_id], contentType: "blogPost" }),
-            { "Content-Type": "application/json", "User-Agent": USER_AGENT },
-            true
-        ).body)
+        const response: ContentProgress[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
         // saved progress is a percentage of the post's first video
         const saved_percent = response.find(p => p.id === this.post_id)?.progress ?? 0
         const saved_seconds = saved_percent / 100 * (this.attachments[0]?.duration ?? 0)
