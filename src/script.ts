@@ -930,8 +930,14 @@ function create_video_descriptor(attachments: VideoAttachment[]): VideoSourceDes
         dlUrl.searchParams.set("entityId", video.id)
         dlUrl.searchParams.set("outputKind", "flat")
 
+        const dlHttp = local_http.GET(dlUrl.toString(), { "User-Agent": USER_AGENT, accept: "application/json" }, true)
+        // the lookup is rate limited (the site only makes it from its download dialog);
+        // when it fails, play without download sources instead of failing the video
+        if (!dlHttp.isOk) {
+            return streamSources
+        }
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const dlResponse: Delivery = JSON.parse(local_http.GET(dlUrl.toString(), { "User-Agent": USER_AGENT, accept: "application/json" }, true).body)
+        const dlResponse: Delivery = JSON.parse(dlHttp.body)
         const dlSources = dlResponse.groups.flatMap((group) => {
             return group.variants.filter(v => v.enabled).map((variant) => {
                 const origin = group.origins[0]
