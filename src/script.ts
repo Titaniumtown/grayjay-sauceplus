@@ -33,7 +33,7 @@ import {
 } from "./types.js"
 
 const PLATFORM = "Sauceplus"
-const USER_AGENT = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36"
+const DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36"
 
 const PLATFORM_URL = "https://www.sauceplus.com"
 const BASE_API_URL = "https://www.sauceplus.com/api"
@@ -73,6 +73,15 @@ function channel_url(creator_urlname: string, channel_urlname: string): string {
 function default_channel_url(creator: CreatorInfoResponse): string {
     const channel = creator.channels.find(c => c.id === creator.defaultChannel) ?? creator.channels[0]
     return channel_url(creator.urlname, channel?.urlname ?? "main")
+}
+/**
+ * Cloudflare's cf_clearance cookie only holds for the user agent that solved the captcha.
+ * Grayjay records that user agent but leaves applying it to the plugin.
+ */
+function user_agent(): string {
+    // provided by Grayjay Android and Desktop, but missing from the plugin type definitions
+    const captcha_user_agent: unknown = Reflect.get(bridge, "captchaUserAgent")
+    return typeof captcha_user_agent === "string" && captcha_user_agent !== "" ? captcha_user_agent : DEFAULT_USER_AGENT
 }
 function user_url(userId: string): string {
     return `${PLATFORM_URL}/user/${userId}`
@@ -145,7 +154,7 @@ function getHome(): ContentPager {
     }
     // like the site's browse page, the home feed covers every creator, not just subscriptions
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(CREATOR_SEARCH_URL, { "User-Agent": USER_AGENT }, true).body)
+    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(CREATOR_SEARCH_URL, { "User-Agent": user_agent() }, true).body)
     return new HomePager(creators.map(c => c.id), 20)
 }
 //#endregion
@@ -164,7 +173,7 @@ function get_creator(channelUrl: string): CreatorInfoResponse {
     api_url.searchParams.set("creatorURL", urlname)
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const response: CreatorInfoResponse | CreatorInfoResponse[] = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    const response: CreatorInfoResponse | CreatorInfoResponse[] = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": user_agent() }, true).body)
     const creator = Array.isArray(response) ? response[0] : response
     if (!creator?.id) {
         throw new ScriptException(`Channel not found: ${urlname}`)
@@ -208,7 +217,7 @@ function getUserSubscriptions(): string[] {
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const response: SubscriptionResponse[] = JSON.parse(
-        local_http.GET(SUBSCRIPTIONS_URL, { "User-Agent": USER_AGENT }, true).body
+        local_http.GET(SUBSCRIPTIONS_URL, { "User-Agent": user_agent() }, true).body
     )
 
     const channels: string[] = []
@@ -219,7 +228,7 @@ function getUserSubscriptions(): string[] {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const creator: CreatorInfoResponse = JSON.parse(
-            local_http.GET(creatorUrl.toString(), { "User-Agent": USER_AGENT }, true).body
+            local_http.GET(creatorUrl.toString(), { "User-Agent": user_agent() }, true).body
         )
 
         // a subscription covers every sub-channel of the creator
@@ -265,7 +274,7 @@ function searchSuggestions(query: string): string[] {
     url.searchParams.set("perPage", "5")
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
     return [...new Set(response.hits.map(hit => hit.document.title))]
 }
 function search(query: string, _type: SauceplusSearchType | null, order: Order | null, filters: OtherFilters | null): ContentPager {
@@ -279,7 +288,7 @@ function searchChannels(query: string): ChannelPager {
     url.searchParams.set("search", query)
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    const creators: CreatorInfoResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
     return new ChannelPager(creators.map(creator_to_channel), false)
 }
 function searchChannelContents(
@@ -311,7 +320,7 @@ function searchChannelContents(
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const response: CreatorVideosResponse | Post[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    const response: CreatorVideosResponse | Post[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
     const posts = Array.isArray(response) ? response : response.blogPosts
     return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
 }
@@ -391,7 +400,7 @@ class GlobalSearchPager extends ContentPager {
         set_search_params(url, order, filters, ["minDuration", "maxDuration"])
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: ContentSearchResponse = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
         return response
     }
     override nextPage(this: GlobalSearchPager) {
@@ -450,7 +459,7 @@ function getContentRecommendations(url: string): ContentPager {
     api_url.searchParams.set("id", post_id)
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const posts: Post[] = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    const posts: Post[] = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": user_agent() }, true).body)
     return new ContentPager(posts.map(create_platform_video).filter(x => x !== null), false)
 }
 //#endregion
@@ -467,7 +476,7 @@ class SauceplusPlaybackTracker extends PlaybackTracker {
         url.searchParams.set("contentType", "blogPost")
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: ContentProgress[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: ContentProgress[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
         // saved progress is a percentage of the post's first video
         const saved_percent = response.find(p => p.id === this.post_id)?.progress ?? 0
         const saved_seconds = saved_percent / 100 * (this.attachments[0]?.duration ?? 0)
@@ -488,7 +497,7 @@ class SauceplusPlaybackTracker extends PlaybackTracker {
             local_http.POST(
                 PROGRESS_URL,
                 JSON.stringify({ id, contentType: "video", progress: Math.floor(seconds) }),
-                { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+                { "Content-Type": "application/json", "User-Agent": user_agent() },
                 true
             )
         }
@@ -504,7 +513,7 @@ function getPlaybackTracker(url: string): PlaybackTracker | null {
     api_url.searchParams.set("id", post_id)
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const response: PostResult = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": USER_AGENT }, true).body)
+    const response: PostResult = JSON.parse(local_http.GET(api_url.toString(), { "User-Agent": user_agent() }, true).body)
     if ("message" in response || !response.metadata.hasVideo || response.videoAttachments.length === 0) {
         return null
     }
@@ -528,7 +537,7 @@ function getContentDetails(url: string): PlatformContentDetails {
     const api_url = new URL(POST_URL)
     api_url.searchParams.set("id", post_id)
 
-    const http_response = local_http.GET(api_url.toString(), { "User-Agent": USER_AGENT }, true)
+    const http_response = local_http.GET(api_url.toString(), { "User-Agent": user_agent() }, true)
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const response: PostResult = JSON.parse(http_response.body)
 
@@ -636,7 +645,7 @@ class HomePager extends ContentPager {
         const response: CreatorVideosResponse = JSON.parse(local_http.POST(
             LIST_URL,
             JSON.stringify({ ids: creator_ids, limit }),
-            { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+            { "Content-Type": "application/json", "User-Agent": user_agent() },
             true
         ).body)
 
@@ -691,7 +700,7 @@ class HomePager extends ContentPager {
         const response: CreatorVideosResponse = JSON.parse(local_http.POST(
             LIST_URL,
             JSON.stringify({ ids: this.creator_ids, limit: this.limit, fetchAfter }),
-            { "Content-Type": "application/json", "User-Agent": USER_AGENT },
+            { "Content-Type": "application/json", "User-Agent": user_agent() },
             true
         ).body)
 
@@ -723,7 +732,7 @@ class SauceplusCommentPager extends CommentPager {
         url.searchParams.set("sortDirection", "DESC")
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: CommentResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: CommentResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
         const results = response.map(comment => SauceplusCommentPager.createPlatformComment(postId, comment))
 
         super(results, response.length === limit)
@@ -743,7 +752,7 @@ class SauceplusCommentPager extends CommentPager {
         url.searchParams.set("fetchAfter", this.fetchAfter)
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: CommentResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: CommentResponse[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
         const results = response.map(comment => SauceplusCommentPager.createPlatformComment(this.postId, comment))
 
         this.hasMore = response.length === this.limit
@@ -783,7 +792,7 @@ class SauceplusReplyPager extends CommentPager {
         url.searchParams.set("limit", limit.toString())
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: CommentReply[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: CommentReply[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
         const results = response.map(reply => SauceplusReplyPager.createReplyComment(postId, reply))
 
         super(results, response.length === limit)
@@ -802,7 +811,7 @@ class SauceplusReplyPager extends CommentPager {
         url.searchParams.set("rid", this.lastReplyId)
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: CommentReply[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT }, true).body)
+        const response: CommentReply[] = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
         const results = response.map(reply => SauceplusReplyPager.createReplyComment(this.postId, reply))
 
         this.hasMore = response.length === this.limit
@@ -892,7 +901,7 @@ function create_video_descriptor(attachments: VideoAttachment[]): VideoSourceDes
         url.searchParams.set("outputKind", media_type)
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: Delivery = JSON.parse(local_http.GET(url.toString(), { "User-Agent": USER_AGENT, accept: "application/json" }, true).body)
+        const response: Delivery = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent(), accept: "application/json" }, true).body)
         const streamSources = response.groups.flatMap((group) => {
             return group.variants.map((variant) => {
                 const origin = group.origins[0]
@@ -930,7 +939,7 @@ function create_video_descriptor(attachments: VideoAttachment[]): VideoSourceDes
         dlUrl.searchParams.set("entityId", video.id)
         dlUrl.searchParams.set("outputKind", "flat")
 
-        const dlHttp = local_http.GET(dlUrl.toString(), { "User-Agent": USER_AGENT, accept: "application/json" }, true)
+        const dlHttp = local_http.GET(dlUrl.toString(), { "User-Agent": user_agent(), accept: "application/json" }, true)
         // the lookup is rate limited (the site only makes it from its download dialog);
         // when it fails, play without download sources instead of failing the video
         if (!dlHttp.isOk) {
