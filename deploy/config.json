@@ -90,7 +90,8 @@
             "Rebase: Built on the latest Floatplane plugin: MP4 download sources, full comment reply threads, readable errors for inaccessible posts.",
             "Fix: Login and the Cloudflare captcha use the webview's own user agent, and no longer emulate a phone on desktop.",
             "Fix: Comments page by the last comment id, as the site does.",
-            "Fix: Saved playback progress is read with GET, as the site does."
+            "Fix: Saved playback progress is read with GET, as the site does.",
+            "Fix: The plugin installs without a login again; browsing asks for login instead of enable()."
         ],
         "30": [
             "Fix: Re-enable LoginRequiredException in enable() so plugin prompts login on activation."

@@ -117,10 +117,6 @@ function init_source(local_source: SauceplusSource) {
 function enable(_conf: SourceConfig, settings: Settings, saved_state?: string | null) {
     local_settings = settings
 
-    if (!bridge.isLoggedIn()) {
-        throw new LoginRequiredException(`login to watch ${PLATFORM}`)
-    }
-
     const client_id = local_http.getDefaultClient(true).clientId
     if (client_id === undefined) {
         throw new ScriptException("missing client id")
