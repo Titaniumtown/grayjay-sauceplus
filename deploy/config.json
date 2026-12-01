@@ -8,11 +8,14 @@
     "sourceUrl": "https://github.com/Titaniumtown/grayjay-sauceplus/releases/latest/download/config.json",
     "repositoryUrl": "https://github.com/Titaniumtown/grayjay-sauceplus",
     "scriptUrl": "./script.js",
-    "version": 31,
+    "version": 32,
     "iconUrl": "./icon.png",
     "id": "9fe6145b-5a4b-4e41-b05c-c65836d4910e",
     "packages": [
         "Http"
+    ],
+    "packagesOptional": [
+        "HttpImp"
     ],
     "allowEval": false,
     "allowUrls": [
@@ -54,7 +57,6 @@
             "www.sauceplus.com"
         ],
         "cookiesToFind": [
-            "muxData",
             "__Host-sp-sess"
         ],
         "loginWarning": "Enter password AND 2FA code. If Turnstile captcha fails, try Discord login."
@@ -66,7 +68,6 @@
             "www.sauceplus.com"
         ],
         "cookiesToFind": [
-            "muxData",
             "__Host-sp-sess"
         ],
         "loginWarning": "Enter password AND 2FA code. If Turnstile captcha fails, try Discord login.",
@@ -74,18 +75,21 @@
     },
     "captcha": {
         "cookiesToFind": [
-            "cf_clearance",
-            "_cfuvid"
+            "cf_clearance"
         ]
     },
     "captchaDesktop": {
         "cookiesToFind": [
-            "cf_clearance",
-            "_cfuvid"
+            "cf_clearance"
         ],
         "useMobileEmulation": false
     },
     "changelog": {
+        "32": [
+            "Fix: Videos and API calls on Grayjay Desktop go through its Chrome-impersonating HTTP client, which Cloudflare lets through.",
+            "Fix: A Cloudflare challenge opens Grayjay's captcha window instead of failing with a JSON parse error.",
+            "Fix: Login completes once the session cookie is set, and the captcha once cf_clearance is."
+        ],
         "31": [
             "Rebase: Built on the latest Floatplane plugin: MP4 download sources, full comment reply threads, readable errors for inaccessible posts.",
             "Fix: Login and the Cloudflare captcha use the webview's own user agent and no longer emulate a phone on desktop; API requests reuse the captcha's user agent so its clearance holds.",

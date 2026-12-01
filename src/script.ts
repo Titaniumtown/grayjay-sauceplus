@@ -56,7 +56,28 @@ const POST_URL_REGEX = /^https?:\/\/(?:www\.)?sauceplus\.com\/post\/([\w\d]+)$/
 // this Floatplane API reference is somewhat useful
 // https://jamamp.github.io/FloatplaneAPIDocs/SwaggerUI/
 
-const local_http = http
+// Grayjay Desktop's .NET HTTP/2 client trips Cloudflare's bot check on sauceplus.com; the optional
+// HttpImp package impersonates Chrome's TLS and HTTP/2 and passes it
+const httpimp_package: unknown = Reflect.get(globalThis, "httpimp")
+const api_http: HTTP = is_package(httpimp_package) ? httpimp_package : http
+function is_package(value: unknown): value is HTTP {
+    return value !== undefined && value !== null
+}
+const local_http = {
+    GET(url: string, headers: HTTPHeaders, use_auth_client: boolean): BridgeHttpResponse<string> {
+        return check_challenge(url, api_http.GET(url, { accept: "application/json", ...headers }, use_auth_client))
+    },
+    POST(url: string, body: string, headers: HTTPHeaders, use_auth_client: boolean): BridgeHttpResponse<string> {
+        return check_challenge(url, api_http.POST(url, body, { accept: "application/json", ...headers }, use_auth_client))
+    }
+}
+/** Cloudflare's interstitial: Grayjay solves it in a webview, then retries with cf_clearance */
+function check_challenge(url: string, response: BridgeHttpResponse<string>): BridgeHttpResponse<string> {
+    if (!response.isOk && response.body.includes("<title>Just a moment...</title>")) {
+        throw new CaptchaRequiredException(url, response.body)
+    }
+    return response
+}
 // const local_utility = utility
 
 let local_settings: Settings
@@ -126,7 +147,7 @@ function init_source(local_source: SauceplusSource) {
 function enable(_conf: SourceConfig, settings: Settings, saved_state?: string | null) {
     local_settings = settings
 
-    const client_id = local_http.getDefaultClient(true).clientId
+    const client_id = http.getDefaultClient(true).clientId
     if (client_id === undefined) {
         throw new ScriptException("missing client id")
     }
@@ -901,7 +922,7 @@ function create_video_descriptor(attachments: VideoAttachment[]): VideoSourceDes
         url.searchParams.set("outputKind", media_type)
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const response: Delivery = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent(), accept: "application/json" }, true).body)
+        const response: Delivery = JSON.parse(local_http.GET(url.toString(), { "User-Agent": user_agent() }, true).body)
         const streamSources = response.groups.flatMap((group) => {
             return group.variants.map((variant) => {
                 const origin = group.origins[0]
@@ -939,7 +960,7 @@ function create_video_descriptor(attachments: VideoAttachment[]): VideoSourceDes
         dlUrl.searchParams.set("entityId", video.id)
         dlUrl.searchParams.set("outputKind", "flat")
 
-        const dlHttp = local_http.GET(dlUrl.toString(), { "User-Agent": user_agent(), accept: "application/json" }, true)
+        const dlHttp = local_http.GET(dlUrl.toString(), { "User-Agent": user_agent() }, true)
         // the lookup is rate limited (the site only makes it from its download dialog);
         // when it fails, play without download sources instead of failing the video
         if (!dlHttp.isOk) {
