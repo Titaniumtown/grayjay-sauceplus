@@ -868,19 +868,13 @@ function create_video_source(
     variant: DeliveryVariant,
     media_type: MediaType
 ): VideoUrlSource | HLSSource {
-    // Sauce+ playback needs the site as referer/origin
-    const requestModifier = {
-        headers: {
-            "Referer": `${PLATFORM_URL}/`,
-            "Origin": PLATFORM_URL
-        },
-        options: {
-            applyAuthClient: local_state.client_id
-        }
+    const with_modifier = <T extends VideoUrlSource | HLSSource>(source: T): T => {
+        Reflect.set(source, "getRequestModifier", () => ({ allowByteSkip: true, modifyRequest: modify_request }))
+        return source
     }
     switch (media_type) {
         case "flat":
-            return new VideoUrlSource({
+            return with_modifier(new VideoUrlSource({
                 width: variant.meta.video.width,
                 height: variant.meta.video.height,
                 container: variant.meta.video.mimeType,
@@ -888,29 +882,47 @@ function create_video_source(
                 name: variant.label,
                 bitrate: variant.meta.video.bitrate.average,
                 duration,
-                url: `${origin}${variant.url}`,
-                requestModifier
-            })
+                url: `${origin}${variant.url}`
+            }))
         case "hls.fmp4":
-            return new HLSSource({
+            return with_modifier(new HLSSource({
                 name: variant.label,
                 url: `${origin}${variant.url}`,
                 duration,
                 priority: false,
-                language: Language.UNKNOWN,
-                requestModifier
-            })
+                language: Language.UNKNOWN
+            }))
         case "hls.mpegts":
-            return new HLSSource({
+            return with_modifier(new HLSSource({
                 name: variant.label,
                 url: `${origin}${variant.url}`,
                 duration,
                 priority: false,
-                language: Language.UNKNOWN,
-                requestModifier
-            })
+                language: Language.UNKNOWN
+            }))
         default:
             throw assert_exhaustive(media_type, "unreachable")
+    }
+}
+/**
+ * The playlists name Floatplane's key server, which refuses a Sauce+ session; the same path on
+ * www.sauceplus.com serves the key. Host is set explicitly because Grayjay Desktop's proxy keeps
+ * the original Host when a modifier changes the URL, and drops it when the modifier sets headers.
+ */
+function modify_request(url: string): IRequest & { readonly options: Readonly<Record<string, unknown>> } {
+    const target = new URL(url)
+    if (target.hostname === "www.floatplane.com" && target.pathname === "/api/video/watchKey") {
+        target.hostname = "www.sauceplus.com"
+    }
+    const on_site = target.hostname === "www.sauceplus.com"
+    return {
+        url: target.toString(),
+        headers: { "Host": target.host, "Referer": `${PLATFORM_URL}/`, "Origin": PLATFORM_URL },
+        options: {
+            applyOtherHeaders: true,
+            applyAuthClient: local_state.client_id,
+            ...(on_site ? { impersonateTarget: "chrome136" } : {})
+        }
     }
 }
 function create_video_descriptor(attachments: VideoAttachment[]): VideoSourceDescriptor {

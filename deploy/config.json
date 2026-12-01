@@ -8,7 +8,7 @@
     "sourceUrl": "https://github.com/Titaniumtown/grayjay-sauceplus/releases/latest/download/config.json",
     "repositoryUrl": "https://github.com/Titaniumtown/grayjay-sauceplus",
     "scriptUrl": "./script.js",
-    "version": 32,
+    "version": 33,
     "iconUrl": "./icon.png",
     "id": "9fe6145b-5a4b-4e41-b05c-c65836d4910e",
     "packages": [
@@ -85,6 +85,10 @@
         "useMobileEmulation": false
     },
     "changelog": {
+        "33": [
+            "Fix: Encrypted videos fetch their key from Sauce+ instead of Floatplane, which refuses a Sauce+ login, so HLS playback works.",
+            "Fix: Proxied video requests keep their Host header on Grayjay Desktop."
+        ],
         "32": [
             "Fix: Videos and API calls on Grayjay Desktop go through its Chrome-impersonating HTTP client, which Cloudflare lets through.",
             "Fix: A Cloudflare challenge opens Grayjay's captcha window instead of failing with a JSON parse error.",
