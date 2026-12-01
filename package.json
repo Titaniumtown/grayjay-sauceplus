@@ -2,11 +2,11 @@
     "name": "grayjay-sauceplus-plugin",
     "version": "1.0.0",
     "description": "an up and comming platform",
-    "homepage": "https://github.com/acidcoke/grayjay-sauceplus",
+    "homepage": "https://github.com/Titaniumtown/grayjay-sauceplus",
     "type": "module",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/acidcoke/grayjay-sauceplus.git"
+        "url": "git+https://github.com/Titaniumtown/grayjay-sauceplus.git"
     },
     "keywords": [
         "sauceplus",
@@ -16,7 +16,7 @@
     "author": "Acidcoke",
     "license": "AGPL-3.0-or-later",
     "bugs": {
-        "url": "https://github.com/acidcoke/grayjay-sauceplus/issues"
+        "url": "https://github.com/Titaniumtown/grayjay-sauceplus/issues"
     },
     "dependencies": {},
     "devDependencies": {

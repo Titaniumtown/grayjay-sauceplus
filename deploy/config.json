@@ -5,10 +5,10 @@
     "author": "Acidcoke",
     "authorUrl": "https://github.com/acidcoke",
     "platformUrl": "https://sauceplus.com",
-    "sourceUrl": "https://github.com/acidcoke/grayjay-sauceplus/releases/latest/download/config.json",
-    "repositoryUrl": "https://github.com/acidcoke/grayjay-sauceplus",
+    "sourceUrl": "https://github.com/Titaniumtown/grayjay-sauceplus/releases/latest/download/config.json",
+    "repositoryUrl": "https://github.com/Titaniumtown/grayjay-sauceplus",
     "scriptUrl": "./script.js",
-    "version": 30,
+    "version": 31,
     "iconUrl": "./icon.png",
     "id": "9fe6145b-5a4b-4e41-b05c-c65836d4910e",
     "packages": [
@@ -86,6 +86,12 @@
         "useMobileEmulation": false
     },
     "changelog": {
+        "31": [
+            "Rebase: Built on the latest Floatplane plugin: MP4 download sources, full comment reply threads, readable errors for inaccessible posts.",
+            "Fix: Login and the Cloudflare captcha use the webview's own user agent, and no longer emulate a phone on desktop.",
+            "Fix: Comments page by the last comment id, as the site does.",
+            "Fix: Saved playback progress is read with GET, as the site does."
+        ],
         "30": [
             "Fix: Re-enable LoginRequiredException in enable() so plugin prompts login on activation."
         ],

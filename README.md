@@ -1,25 +1,22 @@
 # Sauce+ Plugin for Grayjay
 
-A [Grayjay](https://grayjay.app) plugin for [Sauce+](https://sauceplus.com)
+A [Grayjay](https://grayjay.app) plugin for [Sauce+](https://sauceplus.com), forked from the
+[Floatplane plugin](https://github.com/kaidelorenzo/grayjay-floatplane): Sauce+ uses Floatplane's API and video CDN.
 
 ## Installation
 
 Open this link
 
-`grayjay://plugin/https://github.com/acidcoke/grayjay-sauceplus/releases/latest/download/config.json`
+`grayjay://plugin/https://github.com/Titaniumtown/grayjay-sauceplus/releases/latest/download/config.json`
 
 Or scan the QR code from the Grayjay app
 
-[![Scan this QR code in the Grayjay app to install this Sauce+ plugin for Grayjay](assets/qr.svg)](grayjay://plugin/https://github.com/acidcoke/grayjay-sauceplus/releases/latest/download/config.json)
+[![Scan this QR code in the Grayjay app to install this Sauce+ plugin for Grayjay](assets/qr.svg)](grayjay://plugin/https://github.com/Titaniumtown/grayjay-sauceplus/releases/latest/download/config.json)
 
 ## Missing Features
 
 -   [ ] Downloading HLS streams. [MR #89](https://gitlab.futo.org/videostreaming/grayjay/-/merge_requests/89)
     added encrypted HLS download support, but other issues upstream are blocking this from working. In the mean-time this plugin supports downloading the MP4 from creators that have enabled the ability to download videos.
--   [ ] Playback tracking
--   [ ] Video recommendations
--   [ ] Channel page
--   [ ] Channel search
 -   [ ] Non video content
 
 ## Development
